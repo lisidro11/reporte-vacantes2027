@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporte de registro de vacantes</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+:root{--fg:#1f1e1d;--muted:#6b6a66;--bg:#faf9f5;--panel:#fff;--line:#e5e3dc;--c0:#2f6db5;--c1:#9cc0e8;--low:#c8553d;--grid:#ecebe6}
+@media (prefers-color-scheme:dark){:root{--fg:#ecebe6;--muted:#a3a19b;--bg:#1f1e1d;--panel:#2a2927;--line:#3a3936;--c0:#5b93d6;--c1:#2f5583;--low:#d9705a;--grid:#33322f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.rv{max-width:1100px;margin:0 auto;padding:32px 20px 48px;display:flex;flex-direction:column;gap:36px}
+h1{font-size:30px;margin:0}
+h2{font-size:18px;margin:0 0 4px}
+.lead{margin:8px 0 0;color:var(--muted);max-width:70ch}
+.lead b{color:var(--fg)}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.lbl,.note{font-size:13px;color:var(--muted)}
+.big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin:4px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px}
+.chart{position:relative;width:100%;min-height:200px}
+.chart svg{display:block;width:100%}
+.chart text{font-size:12px;fill:var(--muted)}
+.chart .val{fill:var(--fg)}
+.chart .domain{stroke:var(--line)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;z-index:2}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);padding:6px 10px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 10px}
+.n{text-align:right}
+details summary{cursor:pointer;color:var(--muted)}
+details ul{color:var(--muted);font-size:13px}
+footer{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="rv">
+  <header>
+    <h1>Reporte de registro de vacantes</h1>
+    <p class="lead">Al <b id="t-ultima"></b>, <b id="t-act"></b> de <b id="t-tot"></b> instituciones educativas (<b id="t-av"></b>) actualizaron su registro, y en total se reportan <b id="t-vac"></b> vacantes.</p>
+  </header>
+
+  <section class="kpis">
+    <div class="card"><div class="lbl">IE que actualizaron su registro</div><div class="big" id="k-act"></div><div class="note">de <span id="k-tot"></span> IE · avance <span id="k-av"></span></div></div>
+    <div class="card"><div class="lbl">Vacantes registradas</div><div class="big" id="k-vac"></div><div class="note">Mañana <span id="k-man"></span> · Tarde <span id="k-tar"></span></div></div>
+    <div class="card"><div class="lbl">Vacantes para estudiantes con NEE</div><div class="big" id="k-nee"></div><div class="note">Necesidades educativas especiales, ambos turnos</div></div>
+    <div class="card"><div class="lbl">IE con al menos una vacante</div><div class="big" id="k-cv"></div><div class="note">en <span id="k-loc"></span> locales escolares en total</div></div>
+  </section>
+
+  <section>
+    <h2>Avance del registro por UGEL</h2>
+    <p class="sub">% de IE que actualizaron su registro después de la carga inicial · en rojo, debajo del promedio</p>
+    <div class="chart" id="ch-ugel" role="img" aria-label="Avance del registro por UGEL"></div>
+    <div class="tw"><table>
+      <thead><tr><th>UGEL</th><th class="n">IE</th><th class="n">Actualizadas</th><th class="n">Avance</th><th class="n">IE con vacantes</th><th class="n">Vacantes</th><th class="n">NEE</th></tr></thead>
+      <tbody id="tb-ugel"></tbody>
+    </table></div>
+  </section>
+
+  <div class="two">
+    <section>
+      <h2>Evolución del registro</h2>
+      <p class="sub">IE actualizadas, acumulado por día (según su última modificación)</p>
+      <div class="chart" id="ch-dia" role="img" aria-label="IE actualizadas acumuladas por día"></div>
+    </section>
+    <section>
+      <h2>Por nivel educativo</h2>
+      <p class="sub">Instituciones, avance y vacantes</p>
+      <div class="tw"><table>
+        <thead><tr><th>Nivel</th><th class="n">IE</th><th class="n">Actualizadas</th><th class="n">Avance</th><th class="n">Vacantes</th><th class="n">NEE</th></tr></thead>
+        <tbody id="tb-nivel"></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Vacantes por grado y turno</h2>
+    <p class="sub">Los grados de ingreso (3 años, 1.º de primaria y 1.º de secundaria) concentran la mayor oferta</p>
+    <div class="legend"><span><i style="background:var(--c0)"></i>Mañana</span><span><i style="background:var(--c1)"></i>Tarde</span></div>
+    <div class="chart" id="ch-grado" role="img" aria-label="Vacantes por grado y turno"></div>
+  </section>
+
+  <section>
+    <h2>Distritos con más vacantes</h2>
+    <p class="sub">Los 10 primeros por número de vacantes</p>
+    <div class="tw"><table>
+      <thead><tr><th>Distrito</th><th class="n">IE</th><th class="n">Actualizadas</th><th class="n">Avance</th><th class="n">Vacantes</th></tr></thead>
+      <tbody id="tb-dist"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Instituciones con más vacantes</h2>
+    <p class="sub">Las 15 primeras, sumando todos los grados y turnos</p>
+    <div class="tw"><table>
+      <thead><tr><th>Cód. modular</th><th>Institución</th><th>Nivel</th><th>UGEL</th><th>Distrito</th><th class="n">Vacantes</th><th class="n">NEE</th></tr></thead>
+      <tbody id="tb-top"></tbody>
+    </table></div>
+  </section>
+
+  <details>
+    <summary>Cómo se calcularon las cifras</summary>
+    <ul>
+      <li>Fuente: archivo «reporte_vacantes_261207_1953.xlsx» (12 778 filas, una por IE y grado).</li>
+      <li>IE = institución educativa identificada por su código modular (una por nivel).</li>
+      <li>«Actualizó su registro»: al menos una de sus filas se modificó después de la carga inicial del <span id="t-base"></span>.</li>
+      <li>Vacantes = turno mañana + turno tarde. NEE = vacantes NEE de ambos turnos (vacío cuenta como 0).</li>
+      <li>La evolución diaria ubica cada IE en la fecha de su última modificación.</li>
+    </ul>
+  </details>
+  <footer>Datos al <span id="f-ultima"></span>.</footer>
+</div>
+
+<script>
+const DATA = {"resumen": [{"ie_total": 2599, "locales": 1738, "ie_actualizadas": 712, "ie_con_vacantes": 733, "vac_total": 70281, "vac_manana": 44341, "vac_tarde": 25940, "nee": 7530, "ultima": "2026-12-07 19:38", "carga_inicial": "2026-11-23 16:50", "avance_pct": 27.4}], "por_ugel": [{"ugel": "UGEL 01", "ie": 519, "actualizadas": 117, "con_vacantes": 112, "vacantes": 9986, "nee": 1118.0, "avance_pct": 22.5}, {"ugel": "UGEL 02", "ie": 383, "actualizadas": 185, "con_vacantes": 190, "vacantes": 22838, "nee": 2508.0, "avance_pct": 48.3}, {"ugel": "UGEL 03", "ie": 265, "actualizadas": 26, "con_vacantes": 28, "vacantes": 3267, "nee": 262.0, "avance_pct": 9.8}, {"ugel": "UGEL 04", "ie": 433, "actualizadas": 171, "con_vacantes": 184, "vacantes": 15550, "nee": 1665.0, "avance_pct": 39.5}, {"ugel": "UGEL 05", "ie": 363, "actualizadas": 50, "con_vacantes": 48, "vacantes": 3815, "nee": 397.0, "avance_pct": 13.8}, {"ugel": "UGEL 06", "ie": 441, "actualizadas": 97, "con_vacantes": 105, "vacantes": 9052, "nee": 975.0, "avance_pct": 22.0}, {"ugel": "UGEL 07", "ie": 195, "actualizadas": 66, "con_vacantes": 66, "vacantes": 5773, "nee": 605.0, "avance_pct": 33.8}], "por_nivel": [{"nivel": "Inicial", "ie": 1100, "actualizadas": 346, "con_vacantes": 356, "vacantes": 27883, "nee": 2836.0, "avance_pct": 31.5}, {"nivel": "Primaria", "ie": 875, "actualizadas": 222, "con_vacantes": 236, "vacantes": 26598, "nee": 2946.0, "avance_pct": 25.4}, {"nivel": "Secundaria", "ie": 624, "actualizadas": 144, "con_vacantes": 141, "vacantes": 15800, "nee": 1748.0, "avance_pct": 23.1}], "por_grado": [{"nivel": "Inicial", "grado": "0-2 años", "manana": 1391, "tarde": 650, "nee": 179.0, "total": 2041, "etiqueta": "Ini 0-2 años"}, {"nivel": "Inicial", "grado": "3 años", "manana": 10245, "tarde": 5840, "nee": 1440.0, "total": 16085, "etiqueta": "Ini 3 años"}, {"nivel": "Inicial", "grado": "4 años", "manana": 3068, "tarde": 2554, "nee": 691.0, "total": 5622, "etiqueta": "Ini 4 años"}, {"nivel": "Inicial", "grado": "5 años", "manana": 2156, "tarde": 1979, "nee": 526.0, "total": 4135, "etiqueta": "Ini 5 años"}, {"nivel": "Primaria", "grado": "1ro", "manana": 11040, "tarde": 2979, "nee": 1050.0, "total": 14019, "etiqueta": "Pri 1ro"}, {"nivel": "Primaria", "grado": "2do", "manana": 2482, "tarde": 1104, "nee": 419.0, "total": 3586, "etiqueta": "Pri 2do"}, {"nivel": "Primaria", "grado": "3ro", "manana": 1743, "tarde": 800, "nee": 361.0, "total": 2543, "etiqueta": "Pri 3ro"}, {"nivel": "Primaria", "grado": "4to", "manana": 1425, "tarde": 892, "nee": 381.0, "total": 2317, "etiqueta": "Pri 4to"}, {"nivel": "Primaria", "grado": "5to", "manana": 1257, "tarde": 922, "nee": 370.0, "total": 2179, "etiqueta": "Pri 5to"}, {"nivel": "Primaria", "grado": "6to", "manana": 954, "tarde": 1000, "nee": 365.0, "total": 1954, "etiqueta": "Pri 6to"}, {"nivel": "Secundaria", "grado": "1ro", "manana": 5875, "tarde": 3707, "nee": 701.0, "total": 9582, "etiqueta": "Sec 1ro"}, {"nivel": "Secundaria", "grado": "2do", "manana": 1011, "tarde": 582, "nee": 273.0, "total": 1593, "etiqueta": "Sec 2do"}, {"nivel": "Secundaria", "grado": "3ro", "manana": 599, "tarde": 824, "nee": 267.0, "total": 1423, "etiqueta": "Sec 3ro"}, {"nivel": "Secundaria", "grado": "4to", "manana": 629, "tarde": 1096, "nee": 278.0, "total": 1725, "etiqueta": "Sec 4to"}, {"nivel": "Secundaria", "grado": "5to", "manana": 466, "tarde": 1011, "nee": 229.0, "total": 1477, "etiqueta": "Sec 5to"}], "por_distrito": [{"distrito": "SAN MARTIN DE PORRES", "ie": 161, "actualizadas": 74, "vacantes": 7954, "avance_pct": 46.0}, {"distrito": "COMAS", "ie": 157, "actualizadas": 47, "vacantes": 6514, "avance_pct": 29.9}, {"distrito": "LOS OLIVOS", "ie": 96, "actualizadas": 46, "vacantes": 5860, "avance_pct": 47.9}, {"distrito": "INDEPENDENCIA", "ie": 69, "actualizadas": 36, "vacantes": 5755, "avance_pct": 52.2}, {"distrito": "ATE", "ie": 197, "actualizadas": 45, "vacantes": 5175, "avance_pct": 22.8}, {"distrito": "PUENTE PIEDRA", "ie": 125, "actualizadas": 57, "vacantes": 4233, "avance_pct": 45.6}, {"distrito": "CARABAYLLO", "ie": 110, "actualizadas": 47, "vacantes": 3624, "avance_pct": 42.7}, {"distrito": "VILLA MARIA DEL TRIUNFO", "ie": 131, "actualizadas": 33, "vacantes": 3578, "avance_pct": 25.2}, {"distrito": "RIMAC", "ie": 57, "actualizadas": 29, "vacantes": 3269, "avance_pct": 50.9}, {"distrito": "SAN JUAN DE MIRAFLORES", "ie": 121, "actualizadas": 29, "vacantes": 2913, "avance_pct": 24.0}, {"distrito": "SAN JUAN DE LURIGANCHO", "ie": 280, "actualizadas": 36, "vacantes": 2453, "avance_pct": 12.9}, {"distrito": "CHORRILLOS", "ie": 75, "actualizadas": 28, "vacantes": 1964, "avance_pct": 37.3}, {"distrito": "SANTIAGO DE SURCO", "ie": 39, "actualizadas": 16, "vacantes": 1605, "avance_pct": 41.0}, {"distrito": "EL AGUSTINO", "ie": 77, "actualizadas": 14, "vacantes": 1362, "avance_pct": 18.2}, {"distrito": "PACHACAMAC", "ie": 65, "actualizadas": 19, "vacantes": 1323, "avance_pct": 29.2}, {"distrito": "VILLA EL SALVADOR", "ie": 132, "actualizadas": 16, "vacantes": 1248, "avance_pct": 12.1}, {"distrito": "LURIGANCHO", "ie": 124, "actualizadas": 23, "vacantes": 1191, "avance_pct": 18.5}, {"distrito": "LA VICTORIA", "ie": 60, "actualizadas": 8, "vacantes": 1120, "avance_pct": 13.3}, {"distrito": "ANCON", "ie": 28, "actualizadas": 12, "vacantes": 916, "avance_pct": 42.9}, {"distrito": "SANTA ANITA", "ie": 55, "actualizadas": 11, "vacantes": 910, "avance_pct": 20.0}, {"distrito": "CHACLACAYO", "ie": 27, "actualizadas": 5, "vacantes": 909, "avance_pct": 18.5}, {"distrito": "LIMA", "ie": 115, "actualizadas": 6, "vacantes": 875, "avance_pct": 5.2}, {"distrito": "SURQUILLO", "ie": 20, "actualizadas": 6, "vacantes": 725, "avance_pct": 30.0}, {"distrito": "BREÑA", "ie": 23, "actualizadas": 3, "vacantes": 604, "avance_pct": 13.0}, {"distrito": "CIENEGUILLA", "ie": 18, "actualizadas": 11, "vacantes": 580, "avance_pct": 61.1}, {"distrito": "SAN BORJA", "ie": 11, "actualizadas": 5, "vacantes": 553, "avance_pct": 45.5}, {"distrito": "SAN MIGUEL", "ie": 16, "actualizadas": 6, "vacantes": 550, "avance_pct": 37.5}, {"distrito": "MIRAFLORES", "ie": 12, "actualizadas": 4, "vacantes": 446, "avance_pct": 33.3}, {"distrito": "PUCUSANA", "ie": 13, "actualizadas": 8, "vacantes": 414, "avance_pct": 61.5}, {"distrito": "SAN LUIS", "ie": 18, "actualizadas": 5, "vacantes": 371, "avance_pct": 27.8}, {"distrito": "LA MOLINA", "ie": 22, "actualizadas": 2, "vacantes": 287, "avance_pct": 9.1}, {"distrito": "SANTA ROSA", "ie": 13, "actualizadas": 8, "vacantes": 263, "avance_pct": 61.5}, {"distrito": "LURIN", "ie": 41, "actualizadas": 5, "vacantes": 247, "avance_pct": 12.2}, {"distrito": "CHILCA", "ie": 3, "actualizadas": 3, "vacantes": 111, "avance_pct": 100.0}, {"distrito": "BARRANCO", "ie": 20, "actualizadas": 2, "vacantes": 109, "avance_pct": 10.0}, {"distrito": "MAGDALENA DEL MAR", "ie": 14, "actualizadas": 2, "vacantes": 102, "avance_pct": 14.3}, {"distrito": "SAN BARTOLO", "ie": 4, "actualizadas": 1, "vacantes": 84, "avance_pct": 25.0}, {"distrito": "PUNTA HERMOSA", "ie": 5, "actualizadas": 2, "vacantes": 34, "avance_pct": 40.0}, {"distrito": "PUNTA NEGRA", "ie": 4, "actualizadas": 1, "vacantes": 34, "avance_pct": 25.0}, {"distrito": "PUEBLO LIBRE", "ie": 15, "actualizadas": 1, "vacantes": 16, "avance_pct": 6.7}, {"distrito": "JESUS MARIA", "ie": 9, "actualizadas": 0, "vacantes": 0, "avance_pct": 0.0}, {"distrito": "LINCE", "ie": 8, "actualizadas": 0, "vacantes": 0, "avance_pct": 0.0}, {"distrito": "SAN ISIDRO", "ie": 5, "actualizadas": 0, "vacantes": 0, "avance_pct": 0.0}, {"distrito": "SAN ANTONIO", "ie": 4, "actualizadas": 0, "vacantes": 0, "avance_pct": 0.0}], "por_dia": [{"fecha": "2026-11-23", "ie_actualizadas": 7, "acumulado": 7}, {"fecha": "2026-11-24", "ie_actualizadas": 44, "acumulado": 51}, {"fecha": "2026-11-25", "ie_actualizadas": 54, "acumulado": 105}, {"fecha": "2026-11-26", "ie_actualizadas": 41, "acumulado": 146}, {"fecha": "2026-11-27", "ie_actualizadas": 29, "acumulado": 175}, {"fecha": "2026-11-28", "ie_actualizadas": 2, "acumulado": 177}, {"fecha": "2026-11-29", "ie_actualizadas": 2, "acumulado": 179}, {"fecha": "2026-11-30", "ie_actualizadas": 88, "acumulado": 267}, {"fecha": "2026-12-01", "ie_actualizadas": 57, "acumulado": 324}, {"fecha": "2026-12-02", "ie_actualizadas": 60, "acumulado": 384}, {"fecha": "2026-12-03", "ie_actualizadas": 94, "acumulado": 478}, {"fecha": "2026-12-04", "ie_actualizadas": 99, "acumulado": 577}, {"fecha": "2026-12-05", "ie_actualizadas": 9, "acumulado": 586}, {"fecha": "2026-12-06", "ie_actualizadas": 7, "acumulado": 593}, {"fecha": "2026-12-07", "ie_actualizadas": 119, "acumulado": 712}], "top_ie": [{"cod_mod": 535823, "nombre": "REPUBLICA DE COLOMBIA", "nivel": "Secundaria", "ugel": "UGEL 02", "distrito": "INDEPENDENCIA", "vac": 1361, "nee": 94.0}, {"cod_mod": 628842, "nombre": "ALFREDO REBAZA ACOSTA", "nivel": "Secundaria", "ugel": "UGEL 02", "distrito": "LOS OLIVOS", "vac": 1260, "nee": 22.0}, {"cod_mod": 884551, "nombre": "3081 ALMIRANTE MIGUEL GRAU SEMINARIO", "nivel": "Secundaria", "ugel": "UGEL 02", "distrito": "SAN MARTIN DE PORRES", "vac": 750, "nee": 50.0}, {"cod_mod": 434282, "nombre": "3050 ALBERTO HURTADO ABADIA", "nivel": "Primaria", "ugel": "UGEL 02", "distrito": "INDEPENDENCIA", "vac": 675, "nee": 50.0}, {"cod_mod": 319020, "nombre": "1143 DOMINGO FAUSTINO SARMIENTO", "nivel": "Primaria", "ugel": "UGEL 06", "distrito": "ATE", "vac": 484, "nee": 43.0}, {"cod_mod": 339572, "nombre": "GLORIOSOS HUSARES DE JUNIN", "nivel": "Primaria", "ugel": "UGEL 05", "distrito": "EL AGUSTINO", "vac": 459, "nee": 12.0}, {"cod_mod": 437228, "nombre": "CARLOS WIESSE", "nivel": "Secundaria", "ugel": "UGEL 04", "distrito": "COMAS", "vac": 447, "nee": 30.0}, {"cod_mod": 437269, "nombre": "AUGUSTO B. LEGUIA", "nivel": "Secundaria", "ugel": "UGEL 04", "distrito": "PUENTE PIEDRA", "vac": 422, "nee": 28.0}, {"cod_mod": 340414, "nombre": "FELIPE SANTIAGO ESTENOS", "nivel": "Secundaria", "ugel": "UGEL 06", "distrito": "CHACLACAYO", "vac": 394, "nee": 26.0}, {"cod_mod": 520486, "nombre": "JAVIER HERAUD", "nivel": "Secundaria", "ugel": "UGEL 01", "distrito": "SAN JUAN DE MIRAFLORES", "vac": 370, "nee": 29.0}, {"cod_mod": 334722, "nombre": "0005 ROSA DE SANTA MARIA", "nivel": "Secundaria", "ugel": "UGEL 03", "distrito": "BREÑA", "vac": 346, "nee": 13.0}, {"cod_mod": 328070, "nombre": "6033 BELEN", "nivel": "Primaria", "ugel": "UGEL 01", "distrito": "VILLA MARIA DEL TRIUNFO", "vac": 336, "nee": 24.0}, {"cod_mod": 322859, "nombre": "7054", "nivel": "Primaria", "ugel": "UGEL 01", "distrito": "VILLA MARIA DEL TRIUNFO", "vac": 323, "nee": 20.0}, {"cod_mod": 433227, "nombre": "2084 - TROMPETEROS", "nivel": "Primaria", "ugel": "UGEL 04", "distrito": "CARABAYLLO", "vac": 322, "nee": 31.0}, {"cod_mod": 437251, "nombre": "2074 MARIA PARADO DE BELLIDO", "nivel": "Secundaria", "ugel": "UGEL 02", "distrito": "RIMAC", "vac": 307, "nee": 24.0}]};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => d3.format(',')(+v).replace(/,/g, ' ');
+const pct = v => d3.format('.1f')(+v) + '%';
+const dt = s => { const p = String(s).split(/[- :]/); return `${p[2]}/${p[1]}/${p[0]} ${p[3]}:${p[4]}`; };
+const $ = id => document.getElementById(id);
+const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+
+const K = DATA.resumen[0];
+set('t-ultima', dt(K.ultima)); set('f-ultima', dt(K.ultima)); set('t-base', dt(K.carga_inicial));
+set('t-act', fmt(K.ie_actualizadas)); set('t-tot', fmt(K.ie_total)); set('t-av', pct(K.avance_pct)); set('t-vac', fmt(K.vac_total));
+set('k-act', fmt(K.ie_actualizadas)); set('k-tot', fmt(K.ie_total)); set('k-av', pct(K.avance_pct));
+set('k-vac', fmt(K.vac_total)); set('k-man', fmt(K.vac_manana)); set('k-tar', fmt(K.vac_tarde));
+set('k-nee', fmt(K.nee)); set('k-cv', fmt(K.ie_con_vacantes)); set('k-loc', fmt(K.locales));
+
+function table(id, rows, cols){
+  $(id).replaceChildren(...rows.map(r => {
+    const tr = document.createElement('tr');
+    cols.forEach(([f, k]) => {
+      const td = document.createElement('td');
+      if (k === 'n') { td.className = 'n'; td.textContent = fmt(r[f]); }
+      else if (k === 'p') { td.className = 'n'; td.textContent = pct(r[f]); }
+      else td.textContent = r[f];
+      tr.appendChild(td);
+    });
+    return tr;
+  }));
+}
+table('tb-ugel', DATA.por_ugel, [['ugel'],['ie','n'],['actualizadas','n'],['avance_pct','p'],['con_vacantes','n'],['vacantes','n'],['nee','n']]);
+table('tb-nivel', DATA.por_nivel, [['nivel'],['ie','n'],['actualizadas','n'],['avance_pct','p'],['vacantes','n'],['nee','n']]);
+table('tb-dist', DATA.por_distrito.slice(0, 10), [['distrito'],['ie','n'],['actualizadas','n'],['avance_pct','p'],['vacantes','n']]);
+table('tb-top', DATA.top_ie, [['cod_mod'],['nombre'],['nivel'],['ugel'],['distrito'],['vac','n'],['nee','n']]);
+
+function tip(el){
+  let t = el.querySelector('.tip');
+  if (!t) { t = document.createElement('div'); t.className = 'tip'; t.hidden = true; el.appendChild(t); }
+  return {
+    show(ev, lines){
+      t.replaceChildren(...lines.map((l, i) => { const s = document.createElement('div'); s.textContent = l; if (!i) s.style.fontWeight = '600'; return s; }));
+      t.hidden = false;
+      const r = el.getBoundingClientRect();
+      let x = ev.clientX - r.left + 12; const w = t.offsetWidth;
+      if (x + w > el.clientWidth) x = Math.max(0, ev.clientX - r.left - w - 12);
+      t.style.left = x + 'px'; t.style.top = (ev.clientY - r.top + 12) + 'px';
+    },
+    hide(){ t.hidden = true; }
+  };
+}
+function measure(svg, labels){
+  const g = svg.append('g'); let m = 0;
+  labels.forEach(l => { m = Math.max(m, g.append('text').text(l).node().getComputedTextLength()); });
+  g.remove(); return m;
+}
+function hbar(el, rows, label, series, valueText, tipLines, colorFn){
+  el.replaceChildren();
+  const W = el.clientWidth || 600, bh = 26, H = rows.length * bh + 10;
+  const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+  const left = measure(svg, rows.map(r => r[label])) + 10;
+  const right = measure(svg, rows.map(valueText)) + 10;
+  const max = d3.max(rows, r => d3.sum(series, s => +r[s.key])) || 1;
+  const x = d3.scaleLinear().domain([0, max]).range([0, Math.max(20, W - left - right)]);
+  const t = tip(el);
+  rows.forEach((r, i) => {
+    const g = svg.append('g').attr('transform', `translate(0,${i * bh + 4})`);
+    g.append('text').attr('x', left - 8).attr('y', bh / 2).attr('text-anchor', 'end').attr('dominant-baseline', 'middle').text(r[label]);
+    let acc = 0;
+    series.forEach((s, j) => {
+      const v = +r[s.key];
+      g.append('rect').attr('x', left + x(acc)).attr('y', 3).attr('height', bh - 8).attr('width', Math.max(0, x(v))).attr('rx', 2)
+        .style('fill', colorFn ? colorFn(r, j) : css(j ? '--c1' : '--c0'));
+      acc += v;
+    });
+    g.append('text').attr('class', 'val').attr('x', left + x(acc) + 6).attr('y', bh / 2).attr('dominant-baseline', 'middle').text(valueText(r));
+    g.append('rect').attr('width', W).attr('height', bh).style('fill', 'transparent')
+      .on('pointermove', ev => t.show(ev, tipLines(r))).on('pointerleave', () => t.hide());
+  });
+}
+function drawUgel(){
+  const rows = DATA.por_ugel.slice().sort((a, b) => b.avance_pct - a.avance_pct);
+  const mean = +K.avance_pct;
+  hbar($('ch-ugel'), rows, 'ugel', [{key: 'avance_pct'}],
+    r => `${pct(r.avance_pct)} (${fmt(r.actualizadas)}/${fmt(r.ie)})`,
+    r => [r.ugel, `Avance: ${pct(r.avance_pct)}`, `Actualizadas: ${fmt(r.actualizadas)} de ${fmt(r.ie)} IE`, `Vacantes: ${fmt(r.vacantes)}`],
+    r => css(+r.avance_pct >= mean ? '--c0' : '--low'));
+}
+function drawGrado(){
+  hbar($('ch-grado'), DATA.por_grado, 'etiqueta', [{key: 'manana'}, {key: 'tarde'}],
+    r => fmt(r.total),
+    r => [`${r.nivel} · ${r.grado}`, `Mañana: ${fmt(r.manana)}`, `Tarde: ${fmt(r.tarde)}`, `Total: ${fmt(r.total)}`, `NEE: ${fmt(r.nee)}`]);
+}
+function drawDia(){
+  const el = $('ch-dia'); el.replaceChildren();
+  const parse = d3.utcParse('%Y-%m-%d'), f = d3.utcFormat('%d/%m');
+  const rows = DATA.por_dia.map(r => ({t: parse(r.fecha), a: +r.acumulado, n: +r.ie_actualizadas}));
+  const W = el.clientWidth || 500, H = 220;
+  const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+  const yMax = d3.max(rows, r => r.a) || 1;
+  const m = {l: measure(svg, [fmt(yMax)]) + 12, r: 18, t: 12, b: 24};
+  const x = d3.scaleUtc().domain(d3.extent(rows, r => r.t)).range([m.l, W - m.r]);
+  const y = d3.scaleLinear().domain([0, yMax]).nice().range([H - m.b, m.t]);
+  const ticks = Math.max(2, Math.min(rows.length, Math.floor((W - m.l - m.r) / 60)));
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(ticks).tickFormat(f).tickSizeOuter(0))
+    .call(g => g.selectAll('line').style('stroke', css('--line')));
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(fmt).tickSize(-(W - m.l - m.r)))
+    .call(g => g.select('.domain').remove()).call(g => g.selectAll('line').style('stroke', css('--grid')));
+  svg.append('path').datum(rows).attr('d', d3.line().x(r => x(r.t)).y(r => y(r.a)))
+    .style('fill', 'none').style('stroke', css('--c0')).style('stroke-width', 2);
+  svg.selectAll('circle').data(rows).join('circle').attr('cx', r => x(r.t)).attr('cy', r => y(r.a)).attr('r', 3.5).style('fill', css('--c0'));
+  const last = rows[rows.length - 1];
+  svg.append('text').attr('class', 'val').attr('x', x(last.t) - 6).attr('y', y(last.a) - 8).attr('text-anchor', 'end').text(fmt(last.a));
+  const t = tip(el);
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', ev => {
+      const xt = x.invert(d3.pointer(ev)[0]);
+      const r = rows[d3.leastIndex(rows, r => Math.abs(r.t - xt))];
+      t.show(ev, [d3.utcFormat('%d/%m/%Y')(r.t), `Actualizadas ese día: ${fmt(r.n)}`, `Acumulado: ${fmt(r.a)}`]);
+    }).on('pointerleave', () => t.hide());
+}
+function drawAll(){ drawUgel(); drawGrado(); drawDia(); }
+drawAll();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawAll, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>
